@@ -4,6 +4,8 @@ This project tests how much planning a language model with 1.7 billion parameter
 
 **Result:** GRPO raised the share of best possible plans from 54% to 65% on 600 test questions. A simple planning rule reaches 70%, and the model does not handle problems larger than those in training.
 
+**Blog post:** [From RLHF to GRPO: Teaching a Small Language Model to Plan Production](https://www.antinet.co/blog/teaching-a-small-model-to-plan-production), also in [Turkish](https://www.antinet.co/tr/blog/teaching-a-small-model-to-plan-production).
+
 ## The task
 
 Two jobs each go through machine M1 and then M2. Job A needs 9 hours and then 3, and job B needs 4 hours and then 2.
