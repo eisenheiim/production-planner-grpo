@@ -2,7 +2,7 @@
 
 This project tests how much planning a language model with 1.7 billion parameters can learn from rewards alone. The model (Qwen3-1.7B) gets a few jobs and machines and writes the order of the jobs on each machine. It first learns from worked solutions (SFT) and then with GRPO, a reinforcement learning method where a program scores the model's own answers.
 
-**Result:** GRPO raised the share of best possible plans from 47% to 64% on 500 new questions, which is level with a simple planning rule. More GRPO trainings are in progress.
+**Result:** GRPO raised the share of best possible plans from 54% to 65% on 600 test questions. A simple planning rule reaches 70%, and the model does not handle problems larger than those in training.
 
 ## The task
 
@@ -20,35 +20,44 @@ Problems of this size do not need a language model. They are useful here because
 
 ## Results
 
-500 questions that were in no training set, with 2 or 3 jobs and 2 or 3 machines:
+The 700 test questions were used once, after the final model was chosen. 600 of them have the sizes seen in training:
 
-| | Average reward | Best possible plan | Unusable plan | Finish time worked out correctly |
+| 600 test questions | Average reward | Best possible plan | Unusable plan | Finish time worked out correctly |
 |---|---:|---:|---:|---:|
-| After SFT | 0.891 | 47.4% | 4.0% | 79.8% |
-| After SFT and GRPO | **0.957** | **63.6%** | **0.0%** | 69.2% |
-| Simple rule | 0.956 | 63.4% | 0.0% | - |
+| Untrained model | 0.388 | 19.3% | 55.0% | - |
+| After SFT | 0.914 | 53.7% | 2.2% | 82.7% |
+| After SFT and GRPO | 0.954 | 64.7% | 0.0% | 75.2% |
+| Simple rule | 0.963 | 70.0% | 0.0% | - |
 
-Best possible plans by size:
+Best possible plans by size, with 100 questions of a size that was never in training:
 
-| Jobs × machines | After SFT | After SFT and GRPO | Simple rule |
+| Jobs × machines | Questions | After SFT | After SFT and GRPO | Simple rule |
+|---|---:|---:|---:|---:|
+| 2 × 2 | 200 | 78.0% | 80.0% | 85.5% |
+| 3 × 2 | 200 | 51.0% | 66.0% | 68.0% |
+| 3 × 3 | 200 | 32.0% | 48.0% | 56.5% |
+| 4 × 3, never in training | 100 | 0.0% | 1.0% | 32.0% |
+
+GRPO improved the model, but the simple rule is still slightly better. The model does not carry over to four jobs: 64 of its 100 answers left out a job, and in 62 of those the reasoning had included all four. The finish time became less reliable, because the reward only looks at the plan.
+
+The simple rule always starts the job that can begin first.
+
+A longer training did not help. Two versions continued for 100 steps with harder questions, and a plan that was not the best one got half of its score. On 500 separate questions:
+
+| 500 questions | Average reward | Best possible plan | Finish time worked out correctly |
 |---|---:|---:|---:|
-| 2 × 2 | 82.0% | 92.0% | 98.0% |
-| 3 × 2 | 50.7% | 71.6% | 65.8% |
-| 3 × 3 | 36.4% | 49.3% | 53.3% |
+| After SFT | 0.891 | 47.4% | 79.8% |
+| **First GRPO training (final model)** | 0.957 | 63.6% | 69.2% |
+| Continued, learning rate 1e-5 | 0.956 | 64.8% | 51.0% |
+| Continued, learning rate 3e-5 | 0.946 | 59.4% | 41.4% |
 
-The simple rule always starts the job that can begin first. The untrained model found the best plan for 14 of 100 other questions, and 32 of its answers could not be used.
-
-The model also writes down when it expects everything to finish. That number became less reliable, because the reward only looks at the plan.
-
-The first comparison used only 100 questions and showed no gain in best plans (54 before GRPO and 53 after). The 500 questions showed that this was too small a test.
-
-A final test with 700 separate questions, including 100 with 4 jobs and 3 machines, has not been run on the trained models yet.
+An earlier comparison on only 100 questions showed no gain from GRPO (54 best plans before and 53 after). That test was too small.
 
 ## How GRPO is used
 
 The model writes 8 plans for each question. Plans that score above the average of their group become more likely and the others less likely. The correct plan is never shown.
 
-The result above comes from 150 steps with 4 questions each, which took a little over an hour on one NVIDIA T4. `train_grpo_3.ipynb` continues from that model with harder questions and gives plans that are not the best one half of their score. It has no result yet.
+The result above comes from 150 steps with 4 questions each, which took a little over an hour on one NVIDIA T4. `train_grpo_3.ipynb` continues from that model with harder questions and gives plans that are not the best one half of their score. It was stopped early, and the versions saved after 100 steps are the ones in the table above.
 
 ## Run it
 
