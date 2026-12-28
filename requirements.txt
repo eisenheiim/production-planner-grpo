@@ -1,0 +1,4 @@
+# Local steps on a Mac with Apple silicon. The notebook installs what it needs for GRPO.
+mlx-lm
+numpy
+safetensors

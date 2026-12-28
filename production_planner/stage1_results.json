@@ -1,0 +1,62 @@
+{
+  "easy": {
+    "questions": 200,
+    "earliest_start_shortest_step": {
+      "mean_score": 0.9836270067220212,
+      "optimal_rate": 0.855
+    },
+    "shortest_job_first": {
+      "mean_score": 0.7991029775170696,
+      "optimal_rate": 0.28
+    },
+    "uniform_random_valid": {
+      "mean_score": 0.8145326886801288,
+      "optimal_rate": 0.315
+    }
+  },
+  "medium": {
+    "questions": 200,
+    "earliest_start_shortest_step": {
+      "mean_score": 0.9503734058560471,
+      "optimal_rate": 0.68
+    },
+    "shortest_job_first": {
+      "mean_score": 0.7132489844594433,
+      "optimal_rate": 0.045
+    },
+    "uniform_random_valid": {
+      "mean_score": 0.7436092209585277,
+      "optimal_rate": 0.10866161616161615
+    }
+  },
+  "hard": {
+    "questions": 200,
+    "earliest_start_shortest_step": {
+      "mean_score": 0.9557073558693452,
+      "optimal_rate": 0.565
+    },
+    "shortest_job_first": {
+      "mean_score": 0.6425481249375287,
+      "optimal_rate": 0.01
+    },
+    "uniform_random_valid": {
+      "mean_score": 0.6718119533059118,
+      "optimal_rate": 0.02505869708994709
+    }
+  },
+  "transfer": {
+    "questions": 100,
+    "earliest_start_shortest_step": {
+      "mean_score": 0.9158727406410854,
+      "optimal_rate": 0.32
+    },
+    "shortest_job_first": {
+      "mean_score": 0.5596445764567574,
+      "optimal_rate": 0.0
+    },
+    "uniform_random_valid": {
+      "mean_score": 0.6104510329726526,
+      "optimal_rate": 0.002989865317942482
+    }
+  }
+}
