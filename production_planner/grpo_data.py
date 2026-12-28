@@ -5,6 +5,12 @@ r"""Pack everything ``train_grpo.ipynb`` needs into one zip file.
 - ``adapter/``: the SFT weights, converted from MLX to PEFT
 - ``train.json``: new questions that are in no other set, without 4 x 3 questions
 - ``valid.json``: the 100 questions held back from SFT, ``test.json``: the 700 test questions
+
+``--round 2`` packs a second training that continues from the first one:
+
+- ``adapter_grpo1/``: the weights after the first GRPO training
+- ``train.json``: 1,600 other questions, most of them with few best plans
+- ``check.json``: 500 new questions to compare the models with, because 100 are too few for small differences
 """
 
 import argparse
@@ -19,6 +25,10 @@ from production_planner.planner import canonical, enumerate_valid, from_dict, ma
 HERE = Path(__file__).parent
 RUNS = Path.home() / "planner-runs"
 COUNTS = {"easy": 100, "medium": 600, "hard": 1300}
+ROUND_2 = {"medium": 100, "hard": 300}
+ROUND_2_RARE = {"medium": 300, "hard": 900}
+CHECK = {"easy": 50, "medium": 225, "hard": 225}
+RARE = {"medium": 0.06, "hard": 0.02}  # largest share of usable plans that are the best one
 
 
 def convert(source, target):
@@ -39,8 +49,11 @@ def convert(source, target):
     (target / "adapter_config.json").write_text(json.dumps(config, indent=1))
 
 
-def new_questions(splits, counts=COUNTS, seed=4242):
-    """Questions that are in no set of ``splits``, also not with other job or machine names."""
+def new_questions(splits, counts=COUNTS, seed=4242, rare=False):
+    """Questions that are in no set of ``splits``, also not with other job or machine names.
+
+    ``rare`` keeps only questions where few plans are the best one.
+    """
     rng, made = random.Random(seed), []
     seen = {canonical(from_dict(item["problem"])) for part in splits.values() for item in part}
     for level, count in counts.items():
@@ -50,6 +63,8 @@ def new_questions(splits, counts=COUNTS, seed=4242):
             if canonical(problem) in seen:
                 continue
             times = [time for _, time in enumerate_valid(problem)]
+            if rare and times.count(min(times)) > RARE[level] * len(times):
+                continue
             if len(set(times)) > 1:  # otherwise every plan is equally good
                 seen.add(canonical(problem))
                 made.append({"level": level, "problem": problem.as_dict(), "optimum": min(times)})
@@ -60,20 +75,36 @@ def new_questions(splits, counts=COUNTS, seed=4242):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--adapter", type=Path, default=RUNS / "sft_main")
-    parser.add_argument("--out", type=Path, default=RUNS / "grpo_gpu")
+    parser.add_argument("--round", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--first", type=Path, default=RUNS / "kaggle_grpo" / "adapter_grpo", help="weights after the first GRPO training")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    args.out = args.out or RUNS / ("grpo_gpu" if args.round == 1 else "grpo_gpu_2")
     splits = json.loads((HERE / "splits.json").read_text())
     convert(args.adapter, args.out / "adapter")
     sets = {"train": new_questions(splits), "valid": json.loads((RUNS / "sft_data" / "valid_items.json").read_text()),
             "test": splits["test"] + splits["transfer_test"]}
+    adapters = ["adapter"]
+    if args.round == 2:
+        used = {**splits, "first": sets["train"]}
+        sets["check"] = new_questions(used, CHECK, seed=777)
+        used["check"] = sets["check"]
+        rare = new_questions(used, ROUND_2_RARE, seed=2024, rare=True)
+        sets["train"] = rare + new_questions({**used, "rare": rare}, ROUND_2, seed=2025)
+        random.Random(1).shuffle(sets["train"])
+        (args.out / "adapter_grpo1").mkdir(parents=True, exist_ok=True)
+        for name in ("adapter_config.json", "adapter_model.safetensors"):
+            shutil.copy(args.first / name, args.out / "adapter_grpo1" / name)
+        adapters.append("adapter_grpo1")
     for name, items in sets.items():
         (args.out / f"{name}.json").write_text(json.dumps(items))
         print(name, len(items), "questions")
     for name in ("grpo.py", "planner.py", "stage2.py"):
         shutil.copy(HERE / name, args.out / name)
-    target = args.out.with_name("planner_grpo.zip")
+    target = args.out.with_name("planner_grpo.zip" if args.round == 1 else "planner_grpo_2.zip")
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for path in [*(args.out / n for n in ("grpo.py", "planner.py", "stage2.py", "train.json", "valid.json", "test.json")), *sorted((args.out / "adapter").iterdir())]:
+        for path in [*(args.out / n for n in ("grpo.py", "planner.py", "stage2.py")), *(args.out / f"{n}.json" for n in sets),
+                     *(p for a in adapters for p in sorted((args.out / a).iterdir()))]:
             z.write(path, path.relative_to(args.out))
     print(target, f"{target.stat().st_size / 1e6:.0f} MB")
 

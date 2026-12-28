@@ -39,6 +39,11 @@ def check(item, text):
     return {"score": score, "zero_reason": zero_reason(text, problem, score), "true_time": bool(said and real and said[1] == real[1])}
 
 
+def training_reward(score, others=1.0):
+    """The best plan keeps its full score. ``others`` below 1 lowers every other plan, so the best one stands out."""
+    return score if score == 1 else others * score
+
+
 def precision():
     if not torch.cuda.is_available():
         return torch.float32
@@ -113,12 +118,13 @@ def train(args):
     def plan_reward(completions, item, **_):
         checks = [check(json.loads(i), text) for i, text in zip(item, completions)]
         for c in checks:
+            recent["plan score"].append(c["score"])
             recent["optimal"].append(c["score"] == 1)
             recent["score 0"].append(c["score"] == 0)
             recent["true time"].append(c["true_time"])
         for a in range(0, len(checks), args.generations):  # a group with equal rewards teaches nothing
             recent["useful groups"].append(len({c["score"] for c in checks[a : a + args.generations]}) > 1)
-        return [c["score"] for c in checks]
+        return [training_reward(c["score"], args.others) for c in checks]
 
     class Progress(TrainerCallback):
         def on_train_begin(self, _, state, control, **kwargs):
@@ -159,12 +165,13 @@ def main():
     parser.add_argument("--adapter", help="trained weights to start from or to test")
     parser.add_argument("--out", type=Path, default=Path("results"))
     parser.add_argument("--name", default="sft", help="name of the tested model in the table")
-    parser.add_argument("--questions", choices=("valid", "test"), default="valid", help="choose settings on valid, use test once at the end")
+    parser.add_argument("--questions", choices=("valid", "check", "test"), default="valid", help="choose settings on valid and check, use test once at the end")
     parser.add_argument("--limit", type=int, help="test only the first questions")
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--steps", type=int, default=150)
     parser.add_argument("--save-steps", type=int, default=25)
     parser.add_argument("--rate", type=float, default=1e-5)
+    parser.add_argument("--others", type=float, default=1.0, help="reward of a plan that is not the best one: its score times this number")
     parser.add_argument("--prompts", type=int, default=4, help="questions in each step")
     parser.add_argument("--generations", type=int, default=8, help="answers to each question")
     parser.add_argument("--small-batch", type=int, default=4, help="answers trained on at once; lower it if memory runs out")

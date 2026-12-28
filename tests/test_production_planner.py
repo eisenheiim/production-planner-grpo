@@ -119,9 +119,17 @@ class GrpoTests(unittest.TestCase):
         self.assertEqual(len(set(new)), 60)
         self.assertFalse(old & set(new))
 
+    def test_rare_questions_have_few_best_plans(self):
+        from production_planner.grpo_data import RARE, new_questions
+        from production_planner.planner import enumerate_valid, from_dict
+        for item in new_questions({}, {'medium': 10, 'hard': 10}, rare=True):
+            times = [time for _, time in enumerate_valid(from_dict(item['problem']))]
+            self.assertEqual(min(times), item['optimum'])
+            self.assertLessEqual(times.count(min(times)) / len(times), RARE[item['level']])
+
     def test_grpo_check(self):
         try:
-            from production_planner.grpo import check
+            from production_planner.grpo import check, training_reward
         except ModuleNotFoundError as error:
             self.skipTest(str(error))
         step = lambda m, d: {'machine': m, 'duration': d}
@@ -129,6 +137,8 @@ class GrpoTests(unittest.TestCase):
         answer = '<think>\nTotal completion: %d\n</think>\n{"M1":["A","B"],"M2":["%s","%s"]}'
         self.assertEqual(check(item, answer % (3, 'B', 'A')), {'score': 1, 'zero_reason': None, 'true_time': True})
         self.assertEqual(check(item, answer % (3, 'A', 'B')), {'score': .5, 'zero_reason': None, 'true_time': False})
+        self.assertEqual([training_reward(s, .5) for s in (1, .9, 0)], [1, .45, 0])
+        self.assertEqual(training_reward(.9), .9)
         self.assertEqual(check(item, '<think>\nA M1 0-2')['zero_reason'], 'unfinished_thinking')
 
 
