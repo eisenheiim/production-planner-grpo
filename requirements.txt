@@ -1,4 +1,4 @@
-# Local steps on a Mac with Apple silicon. The notebook installs what it needs for GRPO.
+# Local steps on a Mac with Apple silicon. `train_grpo.ipynb` installs what it needs for GRPO itself.
 mlx-lm
 numpy
 safetensors

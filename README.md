@@ -59,11 +59,17 @@ An earlier comparison on only 100 questions showed no gain from GRPO (54 best pl
 
 The model writes 8 plans for each question. Plans that score above the average of their group become more likely and the others less likely. The correct plan is never shown.
 
-The result above comes from 150 steps with 4 questions each, which took a little over an hour on one NVIDIA T4. `train_grpo_3.ipynb` continues from that model with harder questions and gives plans that are not the best one half of their score. It was stopped early, and the versions saved after 100 steps are the ones in the table above.
+The result above comes from 150 steps with 4 questions each, which took a little over an hour on one NVIDIA T4. The continued versions started from that model.
 
-## Run it
+## Try GRPO yourself
 
-SFT runs on a Mac with Apple silicon:
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/eisenheiim/production-planner-grpo/blob/main/train_grpo.ipynb)
+
+`train_grpo.ipynb` runs on the free T4 GPU of Google Colab or Kaggle. It shows how an answer is scored, tests the model, trains it with GRPO, tests it again, and suggests rewards of your own to try. It needs nothing but this repository, because the weights that GRPO starts from are in `adapters/sft`.
+
+## Repeat the first stage
+
+You only need this to make the SFT weights yourself. It runs on a Mac with Apple silicon:
 
 ```bash
 pip install -r requirements.txt
@@ -71,19 +77,19 @@ python -m unittest tests.test_production_planner
 python -m production_planner.sft_data
 mlx_lm.lora --config production_planner/sft_lora.yaml --data ~/planner-runs/sft_data --adapter-path ~/planner-runs/sft_main
 python -m production_planner.sft_eval --name sft --thinking on --adapter-path ~/planner-runs/sft_main
-python -m production_planner.grpo_data
+python -m production_planner.grpo_data --adapter ~/planner-runs/sft_main --out run
 ```
 
-The last command writes `~/planner-runs/planner_grpo.zip`. Upload it to Kaggle or Google Colab and run `production_planner/train_grpo.ipynb` there on a T4 GPU. The notes in the notebooks are in Turkish.
-
-For `train_grpo_3.ipynb`, put the trained adapter in `~/planner-runs/kaggle_grpo/adapter_grpo` and run `python -m production_planner.grpo_data --round 2`, which writes `planner_grpo_2.zip`.
+The last command prepares the folder `run` for GRPO with your own weights.
 
 ## Files
 
-| File | Contents |
+| File in `production_planner` | Contents |
 |---|---|
 | `planner.py` | Questions, exact solver, simple rules and scoring |
 | `stage1.py`, `splits.json` | Writes the training and test questions, and the questions themselves |
 | `stage2.py` | Prompt and test of the untrained model |
 | `sft_data.py`, `sft_lora.yaml`, `sft_eval.py` | Worked solutions, training settings and scoring |
-| `grpo.py`, `grpo_data.py`, `train_grpo.ipynb`, `train_grpo_3.ipynb` | GRPO training |
+| `grpo.py`, `grpo_data.py` | GRPO training and its questions |
+| `../train_grpo.ipynb` | The notebook to run GRPO yourself |
+| `../adapters/sft` | The weights that GRPO starts from |

@@ -110,7 +110,7 @@ def train(args):
     from trl import GRPOConfig, GRPOTrainer
 
     model, tokenizer = load(args, trainable=True)
-    items = json.loads(Path("train.json").read_text())
+    items = json.loads(Path(args.data).read_text())
     # The question goes in as text, because a table column cannot hold questions of different sizes.
     data = Dataset.from_list([{"prompt": chat(tokenizer, item), "item": json.dumps(item)} for item in items])
     recent, history = defaultdict(list), args.out / "history.jsonl"
@@ -168,6 +168,7 @@ def main():
     parser.add_argument("--questions", choices=("valid", "check", "test"), default="valid", help="choose settings on valid and check, use test once at the end")
     parser.add_argument("--limit", type=int, help="test only the first questions")
     parser.add_argument("--batch", type=int, default=32)
+    parser.add_argument("--data", default="train.json", help="training questions")
     parser.add_argument("--steps", type=int, default=150)
     parser.add_argument("--save-steps", type=int, default=25)
     parser.add_argument("--rate", type=float, default=1e-5)
